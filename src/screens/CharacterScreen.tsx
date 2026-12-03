@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { Character } from '../domain/schema'
 import { displayName } from '../domain/factory'
 import { CharacterContext, useCharacterStore, type SaveStatus } from '../state/store'
+import { CampaignTab } from './tabs/CampaignTab'
 import { CoreTab } from './tabs/CoreTab'
 import { ExportTab } from './tabs/ExportTab'
 import { GearTab } from './tabs/GearTab'
@@ -28,6 +29,7 @@ export type TabKey =
   | 'gear'
   | 'mods'
   | 'social'
+  | 'campaign'
   | 'karma'
   | 'karmaLog'
   | 'rigger'
@@ -48,6 +50,7 @@ const TABS: TabDef[] = [
   { key: 'gear', label: 'Gear & Ware' },
   { key: 'mods', label: 'Modifiers' },
   { key: 'social', label: 'Social' },
+  { key: 'campaign', label: 'Campaign notes' },
   { key: 'karma', label: 'Karma & ¥' },
   { key: 'karmaLog', label: 'Karma History' },
   { key: 'rigger', label: 'Rigger', module: 'rigger' },
@@ -147,6 +150,7 @@ export function CharacterScreen(props: {
         {tab === 'gear' && <GearTab />}
         {tab === 'mods' && <ModifiersTab />}
         {tab === 'social' && <SocialTab />}
+        {tab === 'campaign' && <CampaignTab />}
         {tab === 'karma' && <LedgerTab />}
         {tab === 'karmaLog' && <KarmaHistoryTab />}
         {tab === 'rigger' && <RiggerTab />}

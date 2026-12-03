@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { displayName } from '../../domain/factory'
-import { exportCharacter, safeFilename } from '../../domain/transfer'
+import { getImages } from '../../db/db'
+import { exportCharacter, referencedImageIds, safeFilename } from '../../domain/transfer'
 import { pdfSections, type PdfMode } from '../../pdf/buildDoc'
 import { useChar } from '../../state/store'
 import { Panel } from '../../ui/components'
@@ -13,10 +14,19 @@ export function ExportTab() {
   const [mode, setMode] = useState<PdfMode>('full')
   const [includeNotes, setIncludeNotes] = useState(false)
   const [includeHistory, setIncludeHistory] = useState(false)
+  const [includeDescriptions, setIncludeDescriptions] = useState(false)
+  const [includeCampaign, setIncludeCampaign] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  const opts = { mode, includeNotes, includeHistory, exportDate: new Date() }
+  const opts = {
+    mode,
+    includeNotes,
+    includeHistory,
+    includeContactDescriptions: includeDescriptions,
+    includeCampaign,
+    exportDate: new Date(),
+  }
   const sections = pdfSections(c, opts)
   const base = `${safeFilename(displayName(c))}-${todayIso()}`
 
@@ -63,6 +73,18 @@ export function ExportTab() {
                 checked={includeNotes}
                 onChange={setIncludeNotes}
               />
+              {mode === 'full' && (
+                <Check
+                  label="Include contact descriptions"
+                  checked={includeDescriptions}
+                  onChange={setIncludeDescriptions}
+                />
+              )}
+              <Check
+                label="Include campaign notes"
+                checked={includeCampaign}
+                onChange={setIncludeCampaign}
+              />
               <Check
                 label="Include Karma & nuyen history and Karma History"
                 checked={includeHistory}
@@ -107,7 +129,11 @@ export function ExportTab() {
       >
         <button
           className="btn"
-          onClick={() => downloadJson(`${base}.sr5.json`, exportCharacter(c))}
+          onClick={() =>
+            void getImages(referencedImageIds([c]))
+              .then((images) => downloadJson(`${base}.sr5.json`, exportCharacter(c, images)))
+              .catch((e: unknown) => setError(`JSON export failed: ${String(e)}`))
+          }
         >
           Download character JSON
         </button>

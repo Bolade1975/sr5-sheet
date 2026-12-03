@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { newId, nowIso } from '../domain/factory'
 import { migrateCharacter } from '../domain/migrations'
 import type { Character } from '../domain/schema'
 
@@ -15,11 +16,20 @@ export type CharacterRow = {
   data: unknown
 }
 
+/**
+ * Pictures live in their own table so that autosave does not rewrite them on
+ * every keystroke. Rows are immutable: a changed picture gets a new id, so
+ * duplicated characters can safely share them.
+ */
+export type ImageRow = { id: string; dataUrl: string; createdAt: string }
+
 export class SheetDb extends Dexie {
   characters!: EntityTable<CharacterRow, 'id'>
+  images!: EntityTable<ImageRow, 'id'>
   constructor(name = 'sr5-runner-sheet') {
     super(name)
     this.version(1).stores({ characters: 'id, name, updatedAt' })
+    this.version(2).stores({ images: 'id' })
   }
 }
 
@@ -71,4 +81,65 @@ export async function requestPersistence(): Promise<boolean> {
     /* unsupported */
   }
   return false
+}
+
+export type ImageMap = Record<string, string>
+
+export async function putImage(dataUrl: string, database: SheetDb = db): Promise<string> {
+  const id = newId()
+  await database.images.add({ id, dataUrl, createdAt: nowIso() })
+  return id
+}
+
+export async function getImages(ids: string[], database: SheetDb = db): Promise<ImageMap> {
+  const rows = await database.images.bulkGet(ids)
+  const out: ImageMap = {}
+  for (const r of rows) if (r) out[r.id] = r.dataUrl
+  return out
+}
+
+/** Adds pictures from an import file; an existing id is never overwritten. */
+export async function addImages(images: ImageMap, database: SheetDb = db): Promise<void> {
+  const ids = Object.keys(images)
+  if (!ids.length) return
+  const have = await database.images.bulkGet(ids)
+  const createdAt = nowIso()
+  await database.images.bulkAdd(
+    ids.flatMap((id, i) => (have[i] ? [] : [{ id, dataUrl: images[id]!, createdAt }])),
+  )
+}
+
+/** Writes imported characters and their pictures together, or nothing. */
+export async function saveImport(
+  cs: Character[],
+  images: ImageMap,
+  database: SheetDb = db,
+): Promise<void> {
+  await database.transaction('rw', database.characters, database.images, async () => {
+    await addImages(images, database)
+    for (const c of cs) await saveCharacter(c, database)
+  })
+}
+
+const ORPHAN_GRACE_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Removes pictures no stored character refers to any more. Raw stored records
+ * are searched, so unreadable ones keep their pictures too, and recent
+ * pictures are left alone in case their character has not been saved yet.
+ */
+export async function removeOrphanImages(
+  database: SheetDb = db,
+  now: number = Date.now(),
+): Promise<number> {
+  return database.transaction('rw', database.characters, database.images, async () => {
+    const used = (await database.characters.toArray()).map((r) => JSON.stringify(r.data)).join('\n')
+    const orphans: string[] = []
+    await database.images.each((img) => {
+      if (!used.includes(`"${img.id}"`) && now - Date.parse(img.createdAt) > ORPHAN_GRACE_MS)
+        orphans.push(img.id)
+    })
+    await database.images.bulkDelete(orphans)
+    return orphans.length
+  })
 }

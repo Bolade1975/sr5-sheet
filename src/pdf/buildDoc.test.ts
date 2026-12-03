@@ -41,6 +41,9 @@ function stressCharacter(): Character {
       loyalty: 2,
       favor: '',
       notes: 'Some notes that are fairly long to check wrapping in the table cell.',
+      description: '',
+      imageIds: [],
+      profileImageId: null,
     })
   for (let i = 0; i < 8; i++)
     c.rigger.vehicles.push({

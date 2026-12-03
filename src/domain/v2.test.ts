@@ -101,7 +101,7 @@ describe('data model v2 migration', () => {
     expect(parsed.ok).toBe(true)
     if (!parsed.ok) return
     expect(parsed.value.errors).toEqual([])
-    expect(parsed.value.characters[0]!.schemaVersion).toBe(2)
+    expect(parsed.value.characters[0]!.schemaVersion).toBe(CHARACTER_SCHEMA_VERSION)
     expect(parsed.value.characters[0]!.karmaHistory).toHaveLength(2)
   })
 

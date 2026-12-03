@@ -62,6 +62,10 @@ const STEPS: Record<number, (raw: Raw) => Raw> = {
     out.schemaVersion = 2
     return out
   },
+  // v2 → v3: contact descriptions and pictures, campaign notes. Only new
+  // fields (filled by schema defaults); nothing existing is touched. The
+  // version bump stops older app versions from silently dropping them.
+  2: (raw) => ({ ...raw, schemaVersion: 3 }),
 }
 
 function isObj(v: unknown): v is Raw {

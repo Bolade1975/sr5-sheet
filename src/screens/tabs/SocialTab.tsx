@@ -1,15 +1,53 @@
+import { useState } from 'react'
+import { undoImport } from '../../import/apply'
 import { useChar } from '../../state/store'
-import { Panel } from '../../ui/components'
+import { ConfirmButton, Panel } from '../../ui/components'
 import { NumberField } from '../../ui/fields'
 import { fmtNuyen } from '../../ui/format'
 import { ItemList } from '../../ui/ItemList'
 import { NOTES_FIELD } from '../../ui/fieldDefs'
+import { ContactPictures, Thumb } from '../../ui/pictures'
+import { ContactImport } from './ContactImport'
 
 export function SocialTab() {
   const { c, update } = useChar()
+  const [importing, setImporting] = useState(false)
+  const [undone, setUndone] = useState<string[] | null>(null)
+  const log = c.contactImport
   return (
     <div className="grid wide">
-      <Panel title="Contacts" className="span-all">
+      {importing && <ContactImport onClose={() => setImporting(false)} />}
+      <Panel
+        title="Contacts"
+        className="span-all"
+        actions={
+          <div className="row">
+            {log && (
+              <ConfirmButton
+                label="Undo last import"
+                confirmLabel={`Tap again: undo ${log.added.length} added, ${log.updated.length} updated`}
+                onConfirm={() => {
+                  const draft = structuredClone(c)
+                  const kept = undoImport(draft)
+                  update((x) => void undoImport(x))
+                  setUndone(kept)
+                }}
+              />
+            )}
+            <button className="btn" onClick={() => setImporting(true)}>
+              Import contacts…
+            </button>
+          </div>
+        }
+      >
+        {undone && (
+          <div className="banner info" style={{ marginBottom: 8 }}>
+            Import undone.
+            {undone.map((k) => (
+              <div key={k}>{k}</div>
+            ))}
+          </div>
+        )}
         <ItemList
           items={c.contacts}
           onChange={(v) => update((x) => void (x.contacts = v))}
@@ -20,7 +58,33 @@ export function SocialTab() {
             loyalty: null,
             favor: '',
             notes: '',
+            description: '',
+            imageIds: [],
+            profileImageId: null,
           })}
+          lead={(k) => <Thumb contact={k} />}
+          preview={(k) =>
+            (k.description || k.notes || k.favor) && (
+              <div className="item-preview stack" style={{ gap: 6 }}>
+                {k.description && <div className="longtext">{k.description}</div>}
+                {k.favor && <div className="longtext hint">Favors / chips: {k.favor}</div>}
+                {k.notes && <div className="longtext hint">Notes: {k.notes}</div>}
+              </div>
+            )
+          }
+          extra={(k) => (
+            <ContactPictures
+              contact={k}
+              onChange={(patch) =>
+                update(
+                  (x) =>
+                    void (x.contacts = x.contacts.map((y) =>
+                      y.id === k.id ? { ...y, ...patch } : y,
+                    )),
+                )
+              }
+            />
+          )}
           title={(k) => (
             <>
               {k.name || 'Unnamed contact'}{' '}
@@ -38,6 +102,7 @@ export function SocialTab() {
             { key: 'connection', label: 'Connection', type: 'int' },
             { key: 'loyalty', label: 'Loyalty', type: 'int' },
             { key: 'favor', label: 'Favors / chips', type: 'text' },
+            { key: 'description', label: 'Description', type: 'textarea' },
             NOTES_FIELD,
           ]}
         />

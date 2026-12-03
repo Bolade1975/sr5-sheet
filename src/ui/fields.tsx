@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 /** Text input that commits on every keystroke (autosave is debounced upstream). */
 export function TextField(props: {
@@ -10,11 +10,20 @@ export function TextField(props: {
   multiline?: boolean
 }) {
   const id = useId()
+  const area = useRef<HTMLTextAreaElement>(null)
+  // Multi-line fields grow with their text, so nothing is hidden behind a scrollbar.
+  useLayoutEffect(() => {
+    const el = area.current
+    if (!el || !el.scrollHeight) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + 2}px`
+  }, [props.value])
   return (
     <label className={`field ${props.className ?? ''}`} htmlFor={id}>
       <span>{props.label}</span>
       {props.multiline ? (
         <textarea
+          ref={area}
           id={id}
           className="textarea"
           value={props.value}

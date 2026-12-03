@@ -50,6 +50,9 @@ export type PdfOptions = {
   mode: PdfMode
   includeNotes: boolean
   includeHistory: boolean
+  /** Both off unless the player ticks them: this text may not be meant for the GM. */
+  includeContactDescriptions?: boolean
+  includeCampaign?: boolean
   exportDate: Date
 }
 
@@ -1012,6 +1015,18 @@ function sections(c: Character, o: PdfOptions): Section[] {
             ],
             ['*', 70, 50, 40, 160],
           ),
+          ...(o.includeContactDescriptions
+            ? c.contacts
+                .filter((k) => k.description)
+                .map((k): Content => ({
+                  stack: [
+                    { text: k.name || 'Unnamed contact', bold: true },
+                    { text: k.description },
+                  ],
+                  fontSize: 8.5,
+                  margin: [0, 4, 0, 0],
+                }))
+            : []),
         ],
       })
     s.push({
@@ -1115,6 +1130,32 @@ function sections(c: Character, o: PdfOptions): Section[] {
               { text: c.notes, fontSize: 8.5 } as Content,
             ]
           : []),
+      ],
+    })
+  if (o.includeCampaign && c.campaign.entries.length)
+    s.push({
+      id: 'campaign',
+      title: `Campaign notes (${c.campaign.entries.length})`,
+      content: () => [
+        sectionTitle('Campaign Notes'),
+        ...c.campaign.entries.map((e): Content => {
+          const meta = [
+            c.campaign.chapters.find((ch) => ch.id === e.chapterId)?.title,
+            e.session,
+            e.date,
+            e.gameDate ? `In game: ${e.gameDate}` : '',
+            ...e.tags.map((t) => `#${t}`),
+          ].filter(Boolean)
+          return {
+            stack: [
+              { text: e.title || 'Untitled entry', bold: true },
+              ...(meta.length ? [{ text: meta.join(' · '), color: C.muted, fontSize: 7.5 }] : []),
+              { text: e.content },
+            ],
+            fontSize: 8.5,
+            margin: [0, 0, 0, 6],
+          }
+        }),
       ],
     })
   if (o.includeHistory && c.ledger.length)

@@ -2,6 +2,23 @@
 
 Versioner følger [Semantic Versioning](https://semver.org/). Datamodellens version (`CHARACTER_SCHEMA_VERSION`) står separat.
 
+## 0.3.0 — 2026-12-03
+
+Datamodel v2 → v3 (automatisk migrering; eksisterende værdier ændres ikke). **Tag en fuld backup før opdatering** — en ældre app-version kan ikke åbne data, når de er opgraderet.
+
+### Tilføjet
+
+- Fanen **Campaign notes**: poster med titel, session, dato, in-game-dato, kapitel, tekst, tags og NPC-navne; kronologisk visning og kapitelvisning, søgning og filtre. NPC-navne kobles kun til en kontakt efter dit valg.
+- Kontakter: **Description** (adskilt fra Notes) og flere billeder pr. kontakt med valgt profilbillede.
+- **Import contacts…** på Social-fanen: Word-dokument (.docx) eller kontaktfil, med gennemsyn før der gemmes, håndtering af mulige dubletter og **Undo last import**. Tom skabelon kan hentes.
+- PDF: valgfri kontaktbeskrivelser og kampagnenoter (slået fra som standard).
+
+### Ændret
+
+- Billeder gemmes i en separat IndexedDB-tabel. JSON-eksport og backup indeholder billederne (filformat 2); ældre backupfiler kan stadig importeres.
+- Tekstfelter med flere linjer vokser med indholdet.
+- Ny afhængighed: `fflate` (udpakning af .docx).
+
 ## 0.2.0 — 2026-11-19
 
 Datamodel v1 → v2 (automatisk migrering ved indlæsning og import; eksisterende værdier ændres ikke).

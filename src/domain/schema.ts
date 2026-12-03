@@ -9,7 +9,7 @@ import { z } from 'zod'
  * Convention: numeric values the player has not entered are `null`, never 0,
  * so calculations can report "missing input" instead of a misleading total.
  */
-export const CHARACTER_SCHEMA_VERSION = 2
+export const CHARACTER_SCHEMA_VERSION = 3
 
 const id = z.string().min(1)
 const str = z.string().default('')
@@ -237,8 +237,72 @@ export const ContactSchema = z.object({
   loyalty: nInt,
   favor: str,
   notes: str,
+  /** Fuller description of the contact; separate from the short play notes. */
+  description: str,
+  /** Ids of pictures in the local image store (see db/db.ts), in display order. */
+  imageIds: z.array(z.string()).default([]),
+  profileImageId: z.string().nullable().default(null),
 })
 export type Contact = z.infer<typeof ContactSchema>
+
+/**
+ * Record of the most recent contact import, kept so it can be undone. `before`
+ * and `after` hold only what the import itself changed.
+ */
+export const ContactImportSchema = z.object({
+  id,
+  at: str,
+  source: str,
+  added: z.array(ContactSchema).default([]),
+  updated: z
+    .array(
+      z.object({
+        contactId: z.string(),
+        before: ContactSchema,
+        after: ContactSchema,
+      }),
+    )
+    .default([]),
+})
+export type ContactImport = z.infer<typeof ContactImportSchema>
+
+// ---------- Campaign notes ----------
+
+export const ChapterSchema = z.object({ id, title: str })
+export type Chapter = z.infer<typeof ChapterSchema>
+
+/** A name mentioned in a note; `contactId` is only ever set by the player. */
+export const MentionSchema = z.object({
+  id,
+  name: str,
+  contactId: z.string().nullable().default(null),
+})
+export type Mention = z.infer<typeof MentionSchema>
+
+export const CampaignEntrySchema = z.object({
+  id,
+  title: str,
+  /** Free text, e.g. "Session 12". */
+  session: str,
+  /** Real-world date (YYYY-MM-DD) or empty. */
+  date: str,
+  /** In-game date, free text. */
+  gameDate: str,
+  chapterId: z.string().nullable().default(null),
+  content: str,
+  tags: z.array(z.string()).default([]),
+  mentions: z.array(MentionSchema).default([]),
+  createdAt: str,
+})
+export type CampaignEntry = z.infer<typeof CampaignEntrySchema>
+
+export const CampaignSchema = z.object({
+  /** Array order is chapter order. */
+  chapters: z.array(ChapterSchema).default([]),
+  /** Array order is the chronological order (adjustable by the player). */
+  entries: z.array(CampaignEntrySchema).default([]),
+})
+export type Campaign = z.infer<typeof CampaignSchema>
 
 export const SinSchema = z.object({ id, name: str, rating: nInt, fake: bool(true), notes: str })
 export const LicenseSchema = z.object({
@@ -574,6 +638,8 @@ export const CharacterSchema = z.object({
   gear: z.array(GearSchema).default([]),
   augmentations: z.array(AugmentationSchema).default([]),
   contacts: z.array(ContactSchema).default([]),
+  contactImport: ContactImportSchema.nullable().default(null),
+  campaign: CampaignSchema.prefault({}),
   sins: z.array(SinSchema).default([]),
   licenses: z.array(LicenseSchema).default([]),
   lifestyles: z.array(LifestyleSchema).default([]),

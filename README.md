@@ -13,6 +13,8 @@ Offline character sheet til **Shadowrun 5th Edition** — optimeret til tablet (
 - General Dice Pools + egne pools bygget af strukturerede dele (ingen tekst-formler).
 - Navngivne modifiers: permanent / situational (toggle) / conditional (kun påmindelse). Manuelle overrides markeres tydeligt og kan nulstilles.
 - JSON-eksport af én karakter, fuld backup og gendannelse med validering og valg mellem kopi/erstatning.
+- **Kontakter** med Description, Notes og flere billeder; import fra Word (.docx) eller kontaktfil med gennemsyn og fortryd. Alt læses lokalt på enheden.
+- **Campaign notes**: søgbar kampagnedagbog med kronologisk visning og kapitler.
 - PDF (Full Character Sheet, Play Summary eller Current Loadout), lyst A4-layout, sidetal, navn og eksportdato på hver side.
 - **Carried**: touchvenlig markering pr. våben, rustning, udstyr, drone/køretøj, deck/commlink, focus og RCC. Betyder kun "medbragt på missionen" — den tager ikke rustning på, aktiverer ikke våben og slår ingen bonusser til.
 - **Current Loadout**: samlet spilleoverblik over alt medbragt udstyr med stats og pools (defense, damage resistance, initiative, Edge, condition, limits, favorit-pools) samt droner/køretøjer med pools pr. styringsform (autonomous, jumped in, remote control).
@@ -69,13 +71,14 @@ Fanen **Export**: vælg _Full Character Sheet_, _Play Summary_ eller _Current Lo
 ```
 src/domain   datamodel (zod), migrering, import/eksport, eksempelkarakter
 src/rules    ren beregningsmotor (ingen UI), regelreferencer, skill-katalog
-src/db       IndexedDB via Dexie
+src/db       IndexedDB via Dexie (karakterer og billeder)
+src/import   kontaktimport (.docx / kontaktfil) og fortryd
 src/state    autosave-store
 src/screens  roster, karakterskærm og faner
 src/pdf      PDF-dokumentbygger (pdfmake) — separat lyst layout
 ```
 
-Datamodellen er versioneret (`CHARACTER_SCHEMA_VERSION`, nu v2). Ældre data og backupfiler migreres ved indlæsning/import; nye felter får standardværdier, så eksisterende data bevares. Se `CHANGELOG.md`.
+Datamodellen er versioneret (`CHARACTER_SCHEMA_VERSION`, nu v3). Ældre data og backupfiler migreres ved indlæsning/import; nye felter får standardværdier, så eksisterende data bevares. Se `CHANGELOG.md`.
 
 ## Opdatering på tablet
 

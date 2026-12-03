@@ -35,6 +35,10 @@ export function ItemList<T extends { id: string }>(props: {
   columns?: Column<T>[]
   addLabel?: string
   extra?: (item: T, set: (patch: Partial<T>) => void) => ReactNode
+  /** Always visible under the row, so long text can be read without opening it. */
+  preview?: (item: T) => ReactNode
+  /** Small element in front of the title, e.g. a thumbnail. */
+  lead?: (item: T) => ReactNode
   emptyText?: string
   /** Show a "Carried" toggle per row (items must have a boolean `carried`). */
   carried?: boolean
@@ -58,6 +62,7 @@ export function ItemList<T extends { id: string }>(props: {
                 aria-expanded={open}
                 onClick={() => setOpenId(open ? null : it.id)}
               >
+                {props.lead?.(it)}
                 <span className="item-title">{props.title(it)}</span>
                 {props.columns && (
                   <span className="item-cols">
@@ -79,6 +84,7 @@ export function ItemList<T extends { id: string }>(props: {
                 />
               )}
             </div>
+            {!open && props.preview?.(it)}
             {open && (
               <div className="item-body stack">
                 <div className="fields">

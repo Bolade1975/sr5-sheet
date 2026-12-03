@@ -240,6 +240,9 @@ export function exampleCharacter(): Character {
       loyalty: 2,
       favor: '',
       notes: '',
+      description: '',
+      imageIds: [],
+      profileImageId: null,
     },
   ]
   c.sins = [{ id: newId(), name: 'Example Fake SIN', rating: 4, fake: true, notes: '' }]

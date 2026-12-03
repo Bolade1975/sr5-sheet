@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   deleteCharacter,
+  getImages,
   listCharacters,
+  removeOrphanImages,
   saveCharacter,
-  saveMany,
+  saveImport,
   type LoadedCharacter,
 } from '../db/db'
 import { exampleCharacter } from '../domain/example'
@@ -14,6 +16,7 @@ import {
   exportCharacter,
   parseImport,
   planImport,
+  referencedImageIds,
   resolveImport,
   safeFilename,
   type ImportChoice,
@@ -28,7 +31,11 @@ export function RosterScreen(props: { open: (id: string) => void }) {
   const [rows, setRows] = useState<LoadedCharacter[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
-  const [plan, setPlan] = useState<{ items: ImportPlanItem[]; warnings: string[] } | null>(null)
+  const [plan, setPlan] = useState<{
+    items: ImportPlanItem[]
+    warnings: string[]
+    images: Record<string, string>
+  } | null>(null)
   const [renaming, setRenaming] = useState<Character | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -50,6 +57,7 @@ export function RosterScreen(props: { open: (id: string) => void }) {
           alive &&
           setError(`Could not read local storage: ${e instanceof Error ? e.message : String(e)}`),
       )
+    void removeOrphanImages().catch(() => undefined)
     return () => {
       alive = false
     }
@@ -77,8 +85,23 @@ export function RosterScreen(props: { open: (id: string) => void }) {
       setError(`Import rejected: ${parsed.error} Nothing was changed.`)
       return
     }
-    setPlan({ items: planImport(parsed.value.characters, chars), warnings: parsed.value.errors })
+    setPlan({
+      items: planImport(parsed.value.characters, chars),
+      warnings: parsed.value.errors,
+      images: parsed.value.images,
+    })
   }
+
+  const download = (cs: Character[], single: boolean) =>
+    void run(async () => {
+      const images = await getImages(referencedImageIds(cs))
+      if (single)
+        downloadJson(
+          `${safeFilename(displayName(cs[0]!))}-${todayIso()}.sr5.json`,
+          exportCharacter(cs[0]!, images),
+        )
+      else downloadJson(`sr5-backup-${todayIso()}.json`, exportBackup(cs, images))
+    })
 
   return (
     <main>
@@ -163,15 +186,7 @@ export function RosterScreen(props: { open: (id: string) => void }) {
                   >
                     Duplicate
                   </button>
-                  <button
-                    className="btn"
-                    onClick={() =>
-                      downloadJson(
-                        `${safeFilename(displayName(c))}-${todayIso()}.sr5.json`,
-                        exportCharacter(c),
-                      )
-                    }
-                  >
+                  <button className="btn" onClick={() => download([c], true)}>
                     Export JSON
                   </button>
                   <ConfirmButton
@@ -205,7 +220,7 @@ export function RosterScreen(props: { open: (id: string) => void }) {
             <button
               className="btn"
               disabled={chars.length === 0}
-              onClick={() => downloadJson(`sr5-backup-${todayIso()}.json`, exportBackup(chars))}
+              onClick={() => download(chars, false)}
             >
               Download full backup
             </button>
@@ -254,7 +269,7 @@ export function RosterScreen(props: { open: (id: string) => void }) {
           <div className="stack">
             {plan.warnings.length > 0 && (
               <div className="banner warn">
-                Skipped invalid entries:
+                Problems in this file:
                 <ul>
                   {plan.warnings.map((w) => (
                     <li key={w}>{w}</li>
@@ -312,7 +327,7 @@ export function RosterScreen(props: { open: (id: string) => void }) {
                 onClick={() =>
                   void run(async () => {
                     const toWrite = resolveImport(plan.items)
-                    await saveMany(toWrite)
+                    await saveImport(toWrite, plan.images)
                     setPlan(null)
                   }, 'Import complete.')
                 }
