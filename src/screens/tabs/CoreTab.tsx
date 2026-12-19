@@ -1,3 +1,4 @@
+import { PortraitImage } from '../../ui/PortraitImage'
 import { ATTRIBUTE_KEYS } from '../../domain/schema'
 import { attributeVisible } from '../../rules/visibility'
 import {
@@ -225,7 +226,7 @@ function Portrait() {
   return (
     <div className="row">
       {c.identity.portrait ? (
-        <img className="portrait" src={c.identity.portrait} alt="Portrait" />
+        <PortraitImage src={c.identity.portrait} alt="Portrait" />
       ) : (
         <div className="portrait" aria-label="No portrait" />
       )}

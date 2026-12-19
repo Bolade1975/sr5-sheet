@@ -15,6 +15,7 @@ Offline character sheet til **Shadowrun 5th Edition** — optimeret til tablet (
 - JSON-eksport af én karakter, fuld backup og gendannelse med validering og valg mellem kopi/erstatning.
 - **Kontakter** med Description, Notes og flere billeder; import fra Word (.docx) eller kontaktfil med gennemsyn og fortryd. Alt læses lokalt på enheden.
 - **Campaign notes**: søgbar kampagnedagbog med kronologisk visning og kapitler.
+- **Customize View** (Play og Current Loadout), kompakte udvidelige linjer, **Party Members** øverst på alle faner og tryk-for-at-forstørre på portrættet.
 - PDF (Full Character Sheet, Play Summary eller Current Loadout), lyst A4-layout, sidetal, navn og eksportdato på hver side.
 - **Carried**: touchvenlig markering pr. våben, rustning, udstyr, drone/køretøj, deck/commlink, focus og RCC. Betyder kun "medbragt på missionen" — den tager ikke rustning på, aktiverer ikke våben og slår ingen bonusser til.
 - **Current Loadout**: samlet spilleoverblik over alt medbragt udstyr med stats og pools (defense, damage resistance, initiative, Edge, condition, limits, favorit-pools) samt droner/køretøjer med pools pr. styringsform (autonomous, jumped in, remote control).

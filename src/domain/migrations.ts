@@ -66,6 +66,10 @@ const STEPS: Record<number, (raw: Raw) => Raw> = {
   // fields (filled by schema defaults); nothing existing is touched. The
   // version bump stops older app versions from silently dropping them.
   2: (raw) => ({ ...raw, schemaVersion: 3 }),
+  // v3 → v4: per-character view settings (Play / Current Loadout) and party member
+  // names. Only new fields with defaults; an empty view setting means the
+  // existing view, so nothing changes until the player customizes.
+  3: (raw) => ({ ...raw, schemaVersion: 4 }),
 }
 
 function isObj(v: unknown): v is Raw {

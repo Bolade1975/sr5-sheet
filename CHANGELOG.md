@@ -2,6 +2,22 @@
 
 Versioner følger [Semantic Versioning](https://semver.org/). Datamodellens version (`CHARACTER_SCHEMA_VERSION`) står separat.
 
+## 0.4.0 — 2026-12-19
+
+Datamodel v3 → v4 (automatisk migrering; eksisterende værdier ændres ikke, kun nye felter med standardværdier). **Tag en fuld backup før opdatering** — en ældre app-version kan ikke åbne data, når de er opgraderet.
+
+### Tilføjet
+
+- **Customize View** på fanerne Play og Current Loadout: vis/skjul og omsortér sektioner, tilføj/fjern/omsortér pools (også egne pools). Gemmes pr. karakter og pr. fane og ændrer aldrig data, beregninger eller PDF. Uden tilpasning er visningen som før.
+- **Kompakte linjer** med udvidelse ved tryk: pools, våben, rustning, udstyr, enheder og køretøjer/droner. Udvidet pool viser beregningen (medregnede og ikke-medregnede modifiers) og manuel override. Sektioner kan foldes sammen.
+- **Party Members** på Social-fanen (PC Name; tilføj, redigér, fjern, flyt). Navnene vises øverst på alle faner, gemmes pr. karakter og indgår i eksport og backup. Adskilt fra Contacts.
+- **Tryk på portrætbilledet** for at se hele billedet uden beskæring (luk med Close, tryk udenfor eller Escape). Virker offline og ændrer ikke portrættet.
+
+### Rettet
+
+- Droner og køretøjer på Current Loadout var skæve: en lang limit-tekst presskede pool-navnet sammen til ét tegn pr. linje.
+- Fanelinjen var ikke altid synlig ved scroll (sticky virkede ikke); rettet.
+
 ## 0.3.0 — 2026-12-03
 
 Datamodel v2 → v3 (automatisk migrering; eksisterende værdier ændres ikke). **Tag en fuld backup før opdatering** — en ældre app-version kan ikke åbne data, når de er opgraderet.

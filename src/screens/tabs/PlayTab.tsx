@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { newId } from '../../domain/factory'
 import type { Modifier } from '../../domain/schema'
 import {
@@ -15,13 +15,18 @@ import {
 } from '../../rules/engine'
 import {
   activeWeaponPools,
+  allPools,
   favoritePools,
   meleeWeaponPool,
   rangedWeaponPool,
 } from '../../rules/pools'
 import { targetLabel } from '../../rules/targets'
 import { useChar } from '../../state/store'
-import { Panel, PoolCard, Readout } from '../../ui/components'
+import { PoolCard, Readout } from '../../ui/components'
+import { PoolLine } from '../../ui/compact'
+import { CustomizeView, ViewPanel } from '../../ui/viewUi'
+import { useView } from '../../ui/useView'
+import { sectionPools, visibleSectionIds } from '../../domain/view'
 import { NumberField, TextField } from '../../ui/fields'
 import { fmtSigned } from '../../ui/format'
 
@@ -88,9 +93,12 @@ export function PlayTab() {
   const stunBoxes = conditionMonitor(c, 'stun').value
   const overBoxes = overflow(c).value
 
-  return (
-    <div className="grid">
-      <Panel title="Initiative">
+  const { cfg } = useView('play')
+  const favPools = sectionPools(allPools(c), cfg, 'pools', favs)
+
+  const sections: Record<string, ReactNode> = {
+    initiative: (
+      <ViewPanel tab="play" id="initiative" title="Initiative">
         <div className="readouts">
           {relevantInitModes(c).map((m) => {
             const i = initiative(c, m)
@@ -109,9 +117,12 @@ export function PlayTab() {
         {wound.value !== null && wound.value !== 0 && (
           <p className="hint">Includes wound modifier {fmtSigned(wound.value)}.</p>
         )}
-      </Panel>
-
-      <Panel
+      </ViewPanel>
+    ),
+    edge: (
+      <ViewPanel
+        tab="play"
+        id="edge"
         title="Edge"
         actions={
           <button className="btn small" onClick={() => update((x) => void (x.play.edgeSpent = 0))}>
@@ -158,9 +169,12 @@ export function PlayTab() {
             </div>
           </>
         )}
-      </Panel>
-
-      <Panel
+      </ViewPanel>
+    ),
+    condition: (
+      <ViewPanel
+        tab="play"
+        id="condition"
         title="Condition Monitor"
         className="span-all"
         actions={
@@ -198,22 +212,26 @@ export function PlayTab() {
           Excess Stun carries over as 1 Physical box per 2 full Stun boxes; overflow beyond Body
           means death (p. 170). Wound modifiers are not applied to damage resistance.
         </p>
-      </Panel>
-
-      <Panel
+      </ViewPanel>
+    ),
+    pools: (
+      <ViewPanel
+        tab="play"
+        id="pools"
         title="Favorite pools"
         className="span-all"
-        hint="Pin pools on the Pools tab (★) or skills on the Skills tab."
+        hint="Pin pools on the Pools tab (★) or skills on the Skills tab, or use Customize View."
       >
-        <div className="pool-list">
-          {favs.map((p) => (
-            <PoolCard key={p.id} pool={p} />
+        <div className="lines cols">
+          {favPools.map((p) => (
+            <PoolLine key={p.id} pool={p} />
           ))}
-          {favs.length === 0 && <div className="empty">No favorites pinned.</div>}
+          {favPools.length === 0 && <div className="empty">No pools shown.</div>}
         </div>
-      </Panel>
-
-      <Panel title="Weapons & ammo" className="span-all">
+      </ViewPanel>
+    ),
+    weapons: (
+      <ViewPanel tab="play" id="weapons" title="Weapons & ammo" className="span-all">
         <div className="grid">
           {c.rangedWeapons
             .filter((w) => w.active)
@@ -317,11 +335,21 @@ export function PlayTab() {
             <div className="empty">No active weapons — mark weapons as active on the Gear tab.</div>
           )}
         </div>
-      </Panel>
+      </ViewPanel>
+    ),
+    armor: <ArmorPanel />,
+    modifiers: <SituationalPanel situational={situational} />,
+    devices: <ActiveEffectsPanel />,
+  }
 
-      <ArmorPanel />
-      <SituationalPanel situational={situational} />
-      <ActiveEffectsPanel />
+  return (
+    <div className="grid">
+      <div className="span-all tab-actions">
+        <CustomizeView tab="play" defaults={{ pools: favs }} />
+      </div>
+      {visibleSectionIds('play', cfg).map((id) => (
+        <Fragment key={id}>{sections[id]}</Fragment>
+      ))}
     </div>
   )
 }
@@ -331,7 +359,7 @@ function ArmorPanel() {
   const a = armorValue(c)
   const b = armorBreakdown(c)
   return (
-    <Panel title="Armor">
+    <ViewPanel tab="play" id="armor" title="Armor">
       <div className="readouts" style={{ marginBottom: 8 }}>
         <Readout d={a} label="Armor value" />
       </div>
@@ -363,7 +391,7 @@ function ArmorPanel() {
         ))}
         {c.armor.length === 0 && <div className="empty">No armor on the Gear tab.</div>}
       </div>
-    </Panel>
+    </ViewPanel>
   )
 }
 
@@ -372,7 +400,9 @@ function SituationalPanel(props: { situational: Modifier[] }) {
   const [name, setName] = useState('')
   const [value, setValue] = useState<number | null>(-2)
   return (
-    <Panel
+    <ViewPanel
+      tab="play"
+      id="modifiers"
       title="Temporary modifiers"
       hint="Toggling these never changes the character's base data."
       actions={
@@ -449,7 +479,7 @@ function SituationalPanel(props: { situational: Modifier[] }) {
           Add & activate
         </button>
       </div>
-    </Panel>
+    </ViewPanel>
   )
 }
 
@@ -470,7 +500,7 @@ function ActiveEffectsPanel() {
   )
     return null
   return (
-    <Panel title="Active devices & effects" module className="span-all">
+    <ViewPanel tab="play" id="devices" title="Active devices & effects" module className="span-all">
       <div className="grid">
         {devices.map((d) => (
           <Track
@@ -599,6 +629,6 @@ function ActiveEffectsPanel() {
           </div>
         )}
       </div>
-    </Panel>
+    </ViewPanel>
   )
 }

@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { undoImport } from '../../import/apply'
 import { useChar } from '../../state/store'
 import { ConfirmButton, Panel } from '../../ui/components'
-import { NumberField } from '../../ui/fields'
+import { NumberField, TextField } from '../../ui/fields'
+import { newId } from '../../domain/factory'
+import { moveInList } from '../../domain/view'
 import { fmtNuyen } from '../../ui/format'
 import { ItemList } from '../../ui/ItemList'
 import { NOTES_FIELD } from '../../ui/fieldDefs'
@@ -17,6 +19,67 @@ export function SocialTab() {
   return (
     <div className="grid wide">
       {importing && <ContactImport onClose={() => setImporting(false)} />}
+      <Panel
+        title="Party Members"
+        className="span-all"
+        hint="Names of the other player characters. Shown at the top of every tab; kept separate from Contacts and NPCs."
+        actions={
+          <button
+            className="btn"
+            onClick={() => update((x) => void x.partyMembers.push({ id: newId(), name: '' }))}
+          >
+            + Add PC
+          </button>
+        }
+      >
+        <div className="items">
+          {c.partyMembers.map((m, i) => (
+            <div key={m.id} className="item custom-row">
+              <TextField
+                label="PC Name"
+                className="grow"
+                value={m.name}
+                onChange={(v) =>
+                  update(
+                    (x) =>
+                      void (x.partyMembers = x.partyMembers.map((y) =>
+                        y.id === m.id ? { ...y, name: v } : y,
+                      )),
+                  )
+                }
+              />
+              <button
+                className="btn small"
+                aria-label={`Move ${m.name || 'PC'} up`}
+                disabled={i === 0}
+                onClick={() =>
+                  update((x) => void (x.partyMembers = moveInList(x.partyMembers, i, -1)))
+                }
+              >
+                ↑
+              </button>
+              <button
+                className="btn small"
+                aria-label={`Move ${m.name || 'PC'} down`}
+                disabled={i === c.partyMembers.length - 1}
+                onClick={() =>
+                  update((x) => void (x.partyMembers = moveInList(x.partyMembers, i, 1)))
+                }
+              >
+                ↓
+              </button>
+              <ConfirmButton
+                label="Remove"
+                confirmLabel="Tap again"
+                onConfirm={() =>
+                  update((x) => void (x.partyMembers = x.partyMembers.filter((y) => y.id !== m.id)))
+                }
+              />
+            </div>
+          ))}
+          {c.partyMembers.length === 0 && <div className="empty">No party members added.</div>}
+        </div>
+      </Panel>
       <Panel
         title="Contacts"
         className="span-all"

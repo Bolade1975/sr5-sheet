@@ -122,6 +122,7 @@ export function Breakdown(props: {
           is filled in.
         </div>
       )}
+      <div className="hint">Included in the total:</div>
       <table className="breakdown">
         <tbody>
           {d.parts.map((p, i) => (
@@ -282,9 +283,10 @@ export function PoolCard(props: { pool: Pool; extra?: ReactNode }) {
         </span>
         <span className="pool-total num">
           {p.value ?? '—'}
-          {p.limit && <small>[{p.limit.value ?? p.limit.label}]</small>}
+          {p.limit && p.limit.value !== null && <small>[{p.limit.value}]</small>}
         </span>
         <span className="pool-meta">
+          {p.limit && p.limit.value === null && <span>limit: {p.limit.label}</span>}
           {p.missing.length > 0 && <span className="badge red">needs: {p.missing.join(', ')}</span>}
           {p.specializations.map((s) => (
             <span key={s} className="badge cyan">

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { displayName } from '../../domain/factory'
 import type { Modifier } from '../../domain/schema'
 import { safeFilename } from '../../domain/transfer'
@@ -15,9 +15,13 @@ import {
   type Derived,
 } from '../../rules/engine'
 import { buildLoadout, modState, type LoadoutVehicle } from '../../rules/loadout'
-import { favoritePools, generalPools, type Pool } from '../../rules/pools'
+import { allPools, favoritePools, generalPools, type Pool } from '../../rules/pools'
 import { useChar } from '../../state/store'
-import { Panel, PoolCard, Readout } from '../../ui/components'
+import { Readout } from '../../ui/components'
+import { Compact, PoolLine } from '../../ui/compact'
+import { CustomizeView, ViewPanel } from '../../ui/viewUi'
+import { useView } from '../../ui/useView'
+import { sectionPools, visibleSectionIds } from '../../domain/view'
 import { downloadBlob } from '../../ui/download'
 import { fmtSigned, todayIso } from '../../ui/format'
 
@@ -111,45 +115,27 @@ export function LoadoutTab() {
     }
   }
 
-  return (
-    <div className="grid loadout">
-      <Panel
-        title="Current Loadout"
-        className="span-all"
-        actions={
-          <button className="btn primary" disabled={busy} onClick={() => void exportPdf()}>
-            {busy ? 'Generating…' : 'Export Current Loadout PDF'}
-          </button>
-        }
-      >
-        <p className="hint" style={{ margin: 0 }}>
-          {lo.count === 0
-            ? 'Nothing is marked Carried yet — tick “Carried” on the Gear & Ware, Rigger, Matrix or Magic tabs.'
-            : `${lo.count} carried item${lo.count === 1 ? '' : 's'}. `}
-          Carried only lists gear here; it never equips armor, activates weapons or switches on
-          bonuses. Tap any value or pool for its breakdown and manual override.
-        </p>
-        {msg && <div className={`banner ${msg.ok ? 'info' : ''}`}>{msg.text}</div>}
-        {lo.warnings.length > 0 && (
-          <div className="banner warn" style={{ marginTop: 8 }}>
-            {lo.warnings.map((w, i) => (
-              <div key={i}>{w}</div>
-            ))}
-          </div>
-        )}
-      </Panel>
+  const all = allPools(c)
+  const { cfg } = useView('loadout')
+  const defaultDefense = [...defense, ...resist]
+  const defensePools = sectionPools(all, cfg, 'defense', defaultDefense)
+  const otherPools = sectionPools(all, cfg, 'pools', other)
+  const armorNow = armorValue(c)
 
-      {/* ---------- character overview ---------- */}
-      <Panel title="Defense & Damage Resistance">
-        <div className="pool-list">
-          {[...defense, ...resist].map((p) => (
-            <PoolCard key={p.id} pool={p} />
+  const sections: Record<string, ReactNode> = {
+    defense: (
+      <ViewPanel tab="loadout" id="defense" title="Defense & Damage Resistance">
+        <div className="lines cols">
+          {defensePools.map((p) => (
+            <PoolLine key={p.id} pool={p} />
           ))}
+          {defensePools.length === 0 && <div className="empty">No pools shown.</div>}
         </div>
         {c.play.fullDefense && <p className="hint">Full Defense is switched on (Play tab).</p>}
-      </Panel>
-
-      <Panel title="Initiative · Edge · Condition">
+      </ViewPanel>
+    ),
+    initiative: (
+      <ViewPanel tab="loadout" id="initiative" title="Initiative · Edge · Condition">
         <div className="readouts">
           {relevantInitModes(c).map((m) => {
             const i = initiative(c, m)
@@ -180,104 +166,144 @@ export function LoadoutTab() {
             ],
           ]}
         />
-      </Panel>
-
-      <Panel title="Limits">
+      </ViewPanel>
+    ),
+    limits: (
+      <ViewPanel tab="loadout" id="limits" title="Limits">
         <div className="readouts">
           <Readout d={limit(c, 'physical')} label="Physical" />
           <Readout d={limit(c, 'mental')} label="Mental" />
           <Readout d={limit(c, 'social')} label="Social" />
           {c.modules.magic && <Readout d={limit(c, 'astral')} label="Astral" />}
-          <Readout d={armorValue(c)} label="Armor (worn)" />
+          <Readout d={armorNow} label="Armor (worn)" />
         </div>
-      </Panel>
-
-      <Panel title="Favorite & general pools" className="span-all">
-        <div className="pool-list">
-          {other.map((p) => (
-            <PoolCard key={p.id} pool={p} />
+      </ViewPanel>
+    ),
+    pools: (
+      <ViewPanel tab="loadout" id="pools" title="Favorite & general pools" className="span-all">
+        <div className="lines cols">
+          {otherPools.map((p) => (
+            <PoolLine key={p.id} pool={p} />
           ))}
+          {otherPools.length === 0 && <div className="empty">No pools shown.</div>}
         </div>
-      </Panel>
-
-      {/* ---------- carried equipment ---------- */}
-      {(lo.ranged.length > 0 || lo.melee.length > 0) && (
-        <Panel title="Carried weapons" className="span-all">
-          <div className="pool-list">
+      </ViewPanel>
+    ),
+    weapons:
+      lo.ranged.length > 0 || lo.melee.length > 0 ? (
+        <ViewPanel tab="loadout" id="weapons" title="Carried weapons" className="span-all">
+          <div className="lines cols">
             {lo.ranged.map(({ item: w, pool, mods }) => (
-              <div key={w.id} className="panel stack carried-card">
-                <PoolCard pool={pool} extra={w.active ? <span>active</span> : null} />
-                <Stats
-                  items={[
-                    ['DV', w.damage],
-                    ['AP', w.ap],
-                    ['Accuracy', pool.limit?.value ?? w.accuracy ?? ''],
-                    ['Mode', w.mode],
-                    ['RC', w.rc],
-                    [
-                      'Ammo',
-                      `${w.ammoCurrent ?? '—'}/${w.ammoCapacity ?? '—'}${w.ammoType ? ` ${w.ammoType}` : ''}`,
-                    ],
-                    ['Spare', w.ammoSpare],
-                  ]}
-                />
-                <ModList mods={mods} />
-              </div>
+              <PoolLine
+                key={w.id}
+                pool={pool}
+                extra={
+                  <>
+                    <span className="hint">
+                      DV {w.damage || '—'} · AP {w.ap || '—'}
+                    </span>
+                    {w.active && <span className="badge cyan">active</span>}
+                  </>
+                }
+                details={
+                  <>
+                    <Stats
+                      items={[
+                        ['DV', w.damage],
+                        ['AP', w.ap],
+                        ['Accuracy', pool.limit?.value ?? w.accuracy ?? ''],
+                        ['Mode', w.mode],
+                        ['RC', w.rc],
+                        [
+                          'Ammo',
+                          `${w.ammoCurrent ?? '—'}/${w.ammoCapacity ?? '—'}${w.ammoType ? ` ${w.ammoType}` : ''}`,
+                        ],
+                        ['Spare', w.ammoSpare],
+                      ]}
+                    />
+                    <ModList mods={mods} />
+                  </>
+                }
+              />
             ))}
             {lo.melee.map(({ item: w, pool, mods }) => (
-              <div key={w.id} className="panel stack carried-card">
-                <PoolCard pool={pool} extra={w.active ? <span>active</span> : null} />
-                <Stats
-                  items={[
-                    ['DV', w.damage],
-                    ['AP', w.ap],
-                    ['Accuracy', pool.limit?.value ?? w.accuracy ?? ''],
-                    ['Reach', w.reach ?? ''],
-                  ]}
-                />
-                <ModList mods={mods} />
-              </div>
+              <PoolLine
+                key={w.id}
+                pool={pool}
+                extra={
+                  <>
+                    <span className="hint">
+                      DV {w.damage || '—'} · AP {w.ap || '—'}
+                    </span>
+                    {w.active && <span className="badge cyan">active</span>}
+                  </>
+                }
+                details={
+                  <>
+                    <Stats
+                      items={[
+                        ['DV', w.damage],
+                        ['AP', w.ap],
+                        ['Accuracy', pool.limit?.value ?? w.accuracy ?? ''],
+                        ['Reach', w.reach ?? ''],
+                      ]}
+                    />
+                    <ModList mods={mods} />
+                  </>
+                }
+              />
             ))}
           </div>
-        </Panel>
-      )}
-
-      {lo.armor.length > 0 && (
-        <Panel title="Carried armor" hint="Only worn armor counts toward Armor (p. 169).">
-          <div className="items">
+        </ViewPanel>
+      ) : null,
+    armor:
+      lo.armor.length > 0 ? (
+        <ViewPanel
+          tab="loadout"
+          id="armor"
+          title="Carried armor"
+          hint="Only worn armor counts toward Armor (p. 169)."
+        >
+          <div className="lines cols">
             {lo.armor.map(({ item: a, mods }) => (
-              <div key={a.id} className="item carried-row">
-                <div className="row">
-                  <b className="grow">{a.name || 'Unnamed armor'}</b>
-                  <span className="num">
-                    {a.rating === null ? '—' : `${a.accessory ? '+' : ''}${a.rating}`}
-                  </span>
-                  {a.equipped ? (
+              <Compact
+                key={a.id}
+                summary={a.name || 'Unnamed armor'}
+                value={a.rating === null ? '—' : `${a.accessory ? '+' : ''}${a.rating}`}
+                badges={
+                  a.equipped ? (
                     <span className="badge cyan">worn</span>
                   ) : (
                     <span className="badge">not worn</span>
-                  )}
-                </div>
-                {a.notes && <div className="hint">{a.notes}</div>}
-                <ModList mods={mods} />
-              </div>
+                  )
+                }
+              >
+                {a.notes ? <div className="hint">{a.notes}</div> : null}
+                {mods.length > 0 ? <ModList mods={mods} /> : null}
+                {!a.notes && mods.length === 0 ? (
+                  <div className="hint">No further details.</div>
+                ) : null}
+              </Compact>
             ))}
           </div>
           <div className="readouts" style={{ marginTop: 8 }}>
-            <Readout d={armorValue(c)} label="Armor in use" />
+            <Readout d={armorNow} label="Armor in use" />
           </div>
-        </Panel>
-      )}
-
-      {(lo.gear.length > 0 || lo.devices.length > 0 || lo.foci.length > 0 || lo.rccCarried) && (
-        <Panel title="Carried gear">
-          <div className="items">
+        </ViewPanel>
+      ) : null,
+    gear:
+      lo.gear.length > 0 || lo.devices.length > 0 || lo.foci.length > 0 || lo.rccCarried ? (
+        <ViewPanel tab="loadout" id="gear" title="Carried gear">
+          <div className="lines cols">
             {lo.gear.map(({ item: g, mods }) => (
-              <div key={g.id} className="item carried-row">
-                <div className="row">
-                  <b className="grow">{g.name || 'Unnamed item'}</b>
-                  {g.category && <span className="hint">{g.category}</span>}
-                </div>
+              <Compact
+                key={g.id}
+                summary={g.name || 'Unnamed item'}
+                value={
+                  g.quantity !== null && g.quantity !== undefined ? `×${g.quantity}` : undefined
+                }
+                badges={g.category ? <span className="hint">{g.category}</span> : undefined}
+              >
                 <Stats
                   items={[
                     ['Rating', g.rating ?? ''],
@@ -286,15 +312,20 @@ export function LoadoutTab() {
                 />
                 {g.notes && <div className="hint">{g.notes}</div>}
                 <ModList mods={mods} />
-              </div>
+              </Compact>
             ))}
             {lo.devices.map(({ item: d, mods }) => (
-              <div key={d.id} className="item carried-row">
-                <div className="row">
-                  <b className="grow">{d.name || 'Unnamed device'}</b>
-                  <span className="badge magenta">{d.type}</span>
-                  {d.active && <span className="badge cyan">active</span>}
-                </div>
+              <Compact
+                key={d.id}
+                summary={d.name || 'Unnamed device'}
+                value={`DR ${d.deviceRating ?? '—'}`}
+                badges={
+                  <>
+                    <span className="badge magenta">{d.type}</span>
+                    {d.active && <span className="badge cyan">active</span>}
+                  </>
+                }
+              >
                 <Stats
                   items={[
                     ['DR', d.deviceRating ?? ''],
@@ -309,15 +340,20 @@ export function LoadoutTab() {
                   ]}
                 />
                 <ModList mods={mods} />
-              </div>
+              </Compact>
             ))}
             {lo.foci.map(({ item: f, mods }) => (
-              <div key={f.id} className="item carried-row">
-                <div className="row">
-                  <b className="grow">{f.name || 'Unnamed focus'}</b>
-                  {f.type && <span className="hint">{f.type}</span>}
-                  {f.active && <span className="badge cyan">active</span>}
-                </div>
+              <Compact
+                key={f.id}
+                summary={f.name || 'Unnamed focus'}
+                value={`F${f.force ?? '—'}`}
+                badges={
+                  <>
+                    {f.type && <span className="hint">{f.type}</span>}
+                    {f.active && <span className="badge cyan">active</span>}
+                  </>
+                }
+              >
                 <Stats
                   items={[
                     ['Force', f.force ?? ''],
@@ -325,14 +361,14 @@ export function LoadoutTab() {
                   ]}
                 />
                 <ModList mods={mods} />
-              </div>
+              </Compact>
             ))}
             {lo.rccCarried && (
-              <div className="item carried-row">
-                <div className="row">
-                  <b className="grow">{c.rigger.rcc.name || 'Rigger Command Console'}</b>
-                  <span className="badge magenta">RCC</span>
-                </div>
+              <Compact
+                summary={c.rigger.rcc.name || 'Rigger Command Console'}
+                value={`DR ${c.rigger.rcc.deviceRating ?? '—'}`}
+                badges={<span className="badge magenta">RCC</span>}
+              >
                 <Stats
                   items={[
                     ['DR', c.rigger.rcc.deviceRating ?? ''],
@@ -346,27 +382,81 @@ export function LoadoutTab() {
                     ],
                   ]}
                 />
-              </div>
+              </Compact>
             )}
           </div>
-        </Panel>
-      )}
+        </ViewPanel>
+      ) : null,
+    vehicles:
+      lo.vehicles.length > 0 ? (
+        <ViewPanel
+          tab="loadout"
+          id="vehicles"
+          title="Vehicles & drones"
+          className="span-all"
+          module
+        >
+          <div className="lines cols">
+            {lo.vehicles.map((lv) => (
+              <VehicleLine key={lv.vehicle.id} lv={lv} />
+            ))}
+          </div>
+        </ViewPanel>
+      ) : null,
+  }
 
-      {lo.vehicles.map((lv) => (
-        <VehicleCard key={lv.vehicle.id} lv={lv} />
+  return (
+    <div className="grid loadout">
+      <section className="panel span-all compact">
+        <div className="panel-head">
+          <h2>Current Loadout</h2>
+          <span className="spacer" />
+          <CustomizeView tab="loadout" defaults={{ defense: defaultDefense, pools: other }} />
+          <button className="btn primary" disabled={busy} onClick={() => void exportPdf()}>
+            {busy ? 'Generating…' : 'Export Current Loadout PDF'}
+          </button>
+        </div>
+        <p className="hint" style={{ margin: 0 }}>
+          {lo.count === 0
+            ? 'Nothing is marked Carried yet — tick “Carried” on the Gear & Ware, Rigger, Matrix or Magic tabs. '
+            : `${lo.count} carried item${lo.count === 1 ? '' : 's'}. `}
+          Carried only lists gear here; it never equips armor, activates weapons or switches on
+          bonuses. Tap a line for its calculation and manual override. The PDF always contains
+          everything, whatever is hidden or collapsed here.
+        </p>
+        {msg && <div className={`banner ${msg.ok ? 'info' : ''}`}>{msg.text}</div>}
+        {lo.warnings.length > 0 && (
+          <div className="banner warn" style={{ marginTop: 8 }}>
+            {lo.warnings.map((w, i) => (
+              <div key={i}>{w}</div>
+            ))}
+          </div>
+        )}
+      </section>
+      {visibleSectionIds('loadout', cfg).map((id) => (
+        <Fragment key={id}>{sections[id]}</Fragment>
       ))}
     </div>
   )
 }
 
-function VehicleCard(props: { lv: LoadoutVehicle }) {
+function VehicleLine(props: { lv: LoadoutVehicle }) {
   const { lv } = props
   const v = lv.vehicle
   return (
-    <Panel
-      title={`${v.kind === 'drone' ? 'Drone' : 'Vehicle'}: ${v.name || 'Unnamed'}`}
-      className="span-all"
-      module
+    <Compact
+      className="vehicle-line"
+      summary={v.name || 'Unnamed'}
+      value={`${v.damage}/${lv.conditionMonitor.value ?? '?'}`}
+      badges={
+        <>
+          <span className="badge magenta">{v.kind === 'drone' ? 'Drone' : 'Vehicle'}</span>
+          <span className="hint">
+            Hand. {v.handling || '—'} · Speed {v.speed || '—'} · Body {v.body ?? '—'} · Armor{' '}
+            {v.armor ?? '—'}
+          </span>
+        </>
+      }
     >
       <div className="stack">
         <Stats
@@ -443,8 +533,8 @@ function VehicleCard(props: { lv: LoadoutVehicle }) {
             {v.mods && <div className="hint">Mods: {v.mods}</div>}
           </div>
         </div>
-        <div className="pool-list">
-          <PoolCard pool={lv.damageResistance} />
+        <div className="lines cols">
+          <PoolLine pool={lv.damageResistance} />
         </div>
         {lv.modes.map((m) => (
           <section key={m.mode} className="mode-block">
@@ -465,9 +555,9 @@ function VehicleCard(props: { lv: LoadoutVehicle }) {
                     ))}
                   </div>
                 )}
-                <div className="pool-list">
+                <div className="lines cols">
                   {m.pools.map((p) => (
-                    <PoolCard key={p.id} pool={p} />
+                    <PoolLine key={p.id} pool={p} />
                   ))}
                 </div>
                 {m.notes.map((n, i) => (
@@ -481,6 +571,6 @@ function VehicleCard(props: { lv: LoadoutVehicle }) {
         ))}
         {v.notes && <div className="hint">Notes: {v.notes}</div>}
       </div>
-    </Panel>
+    </Compact>
   )
 }

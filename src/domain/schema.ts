@@ -9,7 +9,7 @@ import { z } from 'zod'
  * Convention: numeric values the player has not entered are `null`, never 0,
  * so calculations can report "missing input" instead of a misleading total.
  */
-export const CHARACTER_SCHEMA_VERSION = 3
+export const CHARACTER_SCHEMA_VERSION = 4
 
 const id = z.string().min(1)
 const str = z.string().default('')
@@ -590,6 +590,31 @@ export const TechnomancerSchema = z.object({
 export const MatrixMode = z.enum(['ar', 'coldVR', 'hotVR'])
 export type MatrixMode = z.infer<typeof MatrixMode>
 
+export const ViewConfigSchema = z.object({
+  /** Section ids in display order. Empty = built-in default order; unknown/new ids are appended. */
+  sectionOrder: z.array(z.string()).default([]),
+  hiddenSections: z.array(z.string()).default([]),
+  collapsedSections: z.array(z.string()).default([]),
+  /**
+   * Explicit pool ids (Derived ids) per pool section, in display order. A section
+   * without an entry shows its built-in default list. Pools are only referenced
+   * here — their values always come from the live calculation.
+   */
+  poolLists: z.record(z.string(), z.array(z.string())).default({}),
+})
+export type ViewConfig = z.infer<typeof ViewConfigSchema>
+
+/** Per-character display setup for the Play and Current Loadout tabs (never changes data). */
+export const ViewSettingsSchema = z.object({
+  play: ViewConfigSchema.prefault({}),
+  loadout: ViewConfigSchema.prefault({}),
+})
+export type ViewSettings = z.infer<typeof ViewSettingsSchema>
+export type ViewTab = keyof ViewSettings
+
+export const PartyMemberSchema = z.object({ id, name: str })
+export type PartyMember = z.infer<typeof PartyMemberSchema>
+
 export const CharacterSchema = z.object({
   id,
   schemaVersion: int.default(CHARACTER_SCHEMA_VERSION),
@@ -640,6 +665,9 @@ export const CharacterSchema = z.object({
   contacts: z.array(ContactSchema).default([]),
   contactImport: ContactImportSchema.nullable().default(null),
   campaign: CampaignSchema.prefault({}),
+  /** Other player characters at the table, shown at the top of every tab. Separate from contacts. */
+  partyMembers: z.array(PartyMemberSchema).default([]),
+  viewSettings: ViewSettingsSchema.prefault({}),
   sins: z.array(SinSchema).default([]),
   licenses: z.array(LicenseSchema).default([]),
   lifestyles: z.array(LifestyleSchema).default([]),

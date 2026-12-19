@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { Character } from '../domain/schema'
 import { displayName } from '../domain/factory'
 import { CharacterContext, useCharacterStore, type SaveStatus } from '../state/store'
@@ -78,6 +78,14 @@ export function CharacterScreen(props: {
   const store = useCharacterStore(props.id)
   const { character: c, update } = store
   const ctx = useMemo(() => (c ? { c, update } : null), [c, update])
+  const tabsRef = useRef<HTMLElement>(null)
+  // Keep the active tab visible in the (horizontally scrollable) tab bar.
+  const loaded = c !== null
+  useEffect(() => {
+    tabsRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [props.tab, loaded])
 
   if (store.loadError)
     return (
@@ -92,6 +100,7 @@ export function CharacterScreen(props: {
 
   const visible = TABS.filter((t) => !t.module || c.modules[t.module])
   const tab = visible.some((t) => t.key === props.tab) ? props.tab : 'play'
+  const party = c.partyMembers.map((m) => m.name.trim()).filter(Boolean)
 
   return (
     <CharacterContext.Provider value={ctx}>
@@ -116,7 +125,17 @@ export function CharacterScreen(props: {
             {STATUS_TEXT[store.status]}
           </span>
         </div>
-        <nav className="tabs" aria-label="Sections">
+        {party.length > 0 && (
+          <div className="partybar" aria-label="Party members">
+            <span className="lbl">Party</span>
+            {party.map((n, i) => (
+              <span key={i} className="pc-chip">
+                {n}
+              </span>
+            ))}
+          </div>
+        )}
+        <nav className="tabs" aria-label="Sections" ref={tabsRef}>
           {visible.map((t) => (
             <button
               key={t.key}

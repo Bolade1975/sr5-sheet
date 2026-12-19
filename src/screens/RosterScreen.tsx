@@ -1,3 +1,4 @@
+import { PortraitImage } from '../ui/PortraitImage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   deleteCharacter,
@@ -148,7 +149,10 @@ export function RosterScreen(props: { open: (id: string) => void }) {
               <div className="panel roster-card" key={c.id}>
                 <div className="row" style={{ alignItems: 'flex-start' }}>
                   {c.identity.portrait ? (
-                    <img className="portrait" src={c.identity.portrait} alt="" />
+                    <PortraitImage
+                      src={c.identity.portrait}
+                      alt={`Portrait of ${displayName(c)}`}
+                    />
                   ) : null}
                   <div className="stack" style={{ flex: 1, gap: 4 }}>
                     <h3 style={{ fontSize: '1.35rem', overflowWrap: 'anywhere' }}>
