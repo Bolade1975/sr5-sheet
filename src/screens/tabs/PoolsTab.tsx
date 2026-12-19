@@ -4,7 +4,8 @@ import { ATTRIBUTE_KEYS, type CustomPool, type PoolPart } from '../../domain/sch
 import { ATTRIBUTE_LABELS } from '../../rules/engine'
 import { activeWeaponPools, customPool, generalPools, type Pool } from '../../rules/pools'
 import { useChar } from '../../state/store'
-import { ConfirmButton, Panel, PoolCard } from '../../ui/components'
+import { ConfirmButton, Panel } from '../../ui/components'
+import { PoolLine } from '../../ui/compact'
 import { Check, NumberField, Select, TextField } from '../../ui/fields'
 
 const GROUP_TITLES: Record<Pool['group'], string> = {
@@ -40,7 +41,7 @@ export function PoolsTab() {
           title={GROUP_TITLES[g]}
           module={g === 'magic' || g === 'matrix' || g === 'rigger'}
         >
-          <div className="pool-list">
+          <div className="lines">
             {pools
               .filter((p) => p.group === g)
               .map((p) => (
@@ -50,12 +51,12 @@ export function PoolsTab() {
                   style={{ flexWrap: 'nowrap', alignItems: 'stretch' }}
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <PoolCard pool={p} />
+                    <PoolLine pool={p} />
                   </div>
                   <button
                     className="btn small ghost"
                     aria-pressed={isFav(p)}
-                    aria-label="Pin to Play dashboard"
+                    aria-label={`Favorite: ${p.label} (Play and Current Loadout)`}
                     style={{
                       color: isFav(p) ? 'var(--amber)' : 'var(--faint)',
                       fontSize: '1.2rem',
@@ -71,9 +72,9 @@ export function PoolsTab() {
       ))}
 
       <Panel title="Weapon attacks (active weapons)">
-        <div className="pool-list">
+        <div className="lines">
           {activeWeaponPools(c).map((p) => (
-            <PoolCard key={p.id} pool={p} />
+            <PoolLine key={p.id} pool={p} />
           ))}
           {activeWeaponPools(c).length === 0 && (
             <div className="empty">Mark weapons as active on the Gear tab.</div>
@@ -84,7 +85,7 @@ export function PoolsTab() {
       <Panel
         title="Custom pools"
         className="span-all"
-        hint="Built from attributes, skills and fixed bonuses — no free-text formulas. Mark ★ to show on the Play dashboard."
+        hint="Built from attributes, skills and fixed bonuses — no free-text formulas. Tap ★ to mark a pool as favorite (shown on Play and Current Loadout); tap a line to edit it."
         actions={
           <button
             className="btn primary"
@@ -108,7 +109,7 @@ export function PoolsTab() {
           </button>
         }
       >
-        <div className="grid">
+        <div className="lines">
           {c.customPools.map((cp) => (
             <CustomPoolEditor key={cp.id} cp={cp} />
           ))}
@@ -119,7 +120,36 @@ export function PoolsTab() {
   )
 }
 
+/** One line per custom pool with its own ★; the editor opens when the line is tapped. */
 function CustomPoolEditor(props: { cp: CustomPool }) {
+  const { c, update } = useChar()
+  const { cp } = props
+  return (
+    <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'stretch' }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <PoolLine pool={customPool(c, cp)} details={<CustomPoolBody cp={cp} />} />
+      </div>
+      <button
+        className="btn small ghost"
+        aria-pressed={cp.favorite}
+        aria-label={`Favorite: ${cp.name || 'custom pool'} (Play and Current Loadout)`}
+        style={{ color: cp.favorite ? 'var(--amber)' : 'var(--faint)', fontSize: '1.2rem' }}
+        onClick={() =>
+          update(
+            (x) =>
+              void (x.customPools = x.customPools.map((p) =>
+                p.id === cp.id ? { ...p, favorite: !p.favorite } : p,
+              )),
+          )
+        }
+      >
+        {cp.favorite ? '★' : '☆'}
+      </button>
+    </div>
+  )
+}
+
+function CustomPoolBody(props: { cp: CustomPool }) {
   const { c, update } = useChar()
   const { cp } = props
   const [addKind, setAddKind] = useState<PoolPart['kind']>('attribute')
@@ -131,8 +161,7 @@ function CustomPoolEditor(props: { cp: CustomPool }) {
   const setPart = (i: number, part: PoolPart) =>
     set({ parts: cp.parts.map((p, j) => (j === i ? part : p)) })
   return (
-    <div className="panel stack">
-      <PoolCard pool={customPool(c, cp)} />
+    <div className="stack">
       <TextField label="Pool name" value={cp.name} onChange={(v) => set({ name: v })} />
       {cp.parts.map((part, i) => (
         <div className="row" key={i}>
@@ -242,11 +271,6 @@ function CustomPoolEditor(props: { cp: CustomPool }) {
           label="Apply wound & all-test modifiers"
           checked={cp.applyWounds}
           onChange={(v) => set({ applyWounds: v })}
-        />
-        <Check
-          label="★ Play dashboard"
-          checked={cp.favorite}
-          onChange={(v) => set({ favorite: v })}
         />
         <span className="spacer" />
         <ConfirmButton

@@ -15,7 +15,7 @@ import {
   type Derived,
 } from '../../rules/engine'
 import { buildLoadout, modState, type LoadoutVehicle } from '../../rules/loadout'
-import { allPools, favoritePools, generalPools, type Pool } from '../../rules/pools'
+import { allPools, favoritePools, type Pool } from '../../rules/pools'
 import { useChar } from '../../state/store'
 import { Readout } from '../../ui/components'
 import { Compact, PoolLine } from '../../ui/compact'
@@ -73,18 +73,12 @@ export function LoadoutTab() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
-  const general = generalPools(c)
-  const defense = DEFENSE_IDS.map((id) => general.find((p) => p.id === id)).filter(
-    (p): p is Pool => !!p,
-  )
-  const resist = general.filter((p) => RESIST_IDS.includes(p.id))
-  const shown = new Set([...DEFENSE_IDS, ...RESIST_IDS])
-  const other: Pool[] = []
-  for (const p of [...favoritePools(c), ...general])
-    if (!shown.has(p.id) && !other.some((o) => o.label === p.label)) {
-      shown.add(p.id)
-      other.push(p)
-    }
+  // Only pools the player has starred (Pools / Skills tabs) are listed by default.
+  const favs = favoritePools(c)
+  const defenseIds = [...DEFENSE_IDS, ...RESIST_IDS]
+  const defense = favs.filter((p) => defenseIds.includes(p.id))
+  const resist: Pool[] = []
+  const other = favs.filter((p) => !defenseIds.includes(p.id))
   const e = edge(c)
   const wound = woundModifier(c)
 
@@ -129,7 +123,11 @@ export function LoadoutTab() {
           {defensePools.map((p) => (
             <PoolLine key={p.id} pool={p} />
           ))}
-          {defensePools.length === 0 && <div className="empty">No pools shown.</div>}
+          {defensePools.length === 0 && (
+            <div className="empty">
+              No pools marked — star pools on the Pools tab, or use Customize View.
+            </div>
+          )}
         </div>
         {c.play.fullDefense && <p className="hint">Full Defense is switched on (Play tab).</p>}
       </ViewPanel>
@@ -185,7 +183,11 @@ export function LoadoutTab() {
           {otherPools.map((p) => (
             <PoolLine key={p.id} pool={p} />
           ))}
-          {otherPools.length === 0 && <div className="empty">No pools shown.</div>}
+          {otherPools.length === 0 && (
+            <div className="empty">
+              No pools marked — star pools on the Pools tab, or use Customize View.
+            </div>
+          )}
         </div>
       </ViewPanel>
     ),

@@ -2,6 +2,15 @@
 
 Versioner følger [Semantic Versioning](https://semver.org/). Datamodellens version (`CHARACTER_SCHEMA_VERSION`) står separat.
 
+## 0.4.1 — 2026-12-19
+
+Ingen ændring i datamodellen (stadig v4).
+
+### Ændret
+
+- **Current Loadout** viser som standard kun de pools, der er markeret med ★ (også generelle pools). Egne lister lavet med Customize View er uændrede.
+- **Pools**: custom pools kan markeres som favorit med ★ (vises på Play og Current Loadout) og vises som én linje; tryk for at redigere. Øvrige pools vises også som enkeltlinjer.
+
 ## 0.4.0 — 2026-12-19
 
 Datamodel v3 → v4 (automatisk migrering; eksisterende værdier ændres ikke, kun nye felter med standardværdier). **Tag en fuld backup før opdatering** — en ældre app-version kan ikke åbne data, når de er opgraderet.
